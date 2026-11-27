@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La clau amagada</title>
+<style>
+:root{--bg:#1d3b34;--bg2:#12251f;--ink:#f3ecd8;--accent:#e0b64a;--panel:#f3ecd8;--paneltext:#1d2b26;color-scheme:dark;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d3b34;--bg2:#12251f}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:radial-gradient(ellipse at 50% 40%,var(--bg),var(--bg2));color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+header{position:fixed;top:0;left:0;right:0;z-index:5000;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:linear-gradient(var(--bg2),transparent);pointer-events:none}
+h1{margin:0;font-size:clamp(16px,3.2vw,22px);font-weight:700;letter-spacing:.2px}
+h1 small{display:block;font-weight:400;font-size:12px;opacity:.75;margin-top:2px}
+button{font:inherit;cursor:pointer}
+#reset{pointer-events:auto;background:transparent;color:var(--ink);border:1.5px solid var(--ink);border-radius:999px;padding:7px 14px;font-size:13px}
+#reset:focus-visible,#copy:focus-visible,#close:focus-visible,.key:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+#stage{position:absolute;inset:0;overflow:hidden}
+.obj{position:absolute;line-height:1;cursor:grab;touch-action:none;filter:drop-shadow(2px 4px 3px rgba(0,0,0,.45));transform:translate(-50%,-50%) rotate(var(--r,0deg))}
+.obj.drag{cursor:grabbing;filter:drop-shadow(6px 10px 8px rgba(0,0,0,.5))}
+.key{position:absolute;z-index:1;transform:translate(-50%,-50%) rotate(-25deg);background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+.key svg{width:clamp(70px,11vw,120px);height:auto;display:block;filter:drop-shadow(0 0 6px rgba(232,182,74,.5))}
+.tag{position:absolute;width:112px;height:64px;border-radius:30px 12px 12px 30px;background:linear-gradient(135deg,#c9d3d0,#8e9c98);color:#17302a;display:flex;flex-direction:column;justify-content:center;padding:0 10px 0 38px;font-size:11px;font-weight:700;line-height:1.25;border:2px solid #6f7d79}
+.tag::before{content:"";position:absolute;left:12px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--bg2);box-shadow:inset 0 0 0 2px #6f7d79}
+.tag span{font-weight:400;font-size:9.5px}
+#hint{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));text-align:center;font-size:13px;opacity:.8;pointer-events:none;z-index:5000}
+#modal{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;background:rgba(8,16,13,.78);padding:20px}
+#modal.open{display:flex}
+.card{background:var(--panel);color:var(--paneltext);border-radius:18px;padding:28px 24px;max-width:360px;width:100%;text-align:center;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.card h2{margin:0 0 6px;font-size:22px}
+.card p{margin:0 0 16px;font-size:15px}
+.code{font-family:"Courier New",monospace;font-size:clamp(34px,10vw,46px);font-weight:700;letter-spacing:.12em;background:#1d3b34;color:var(--accent);border-radius:12px;padding:14px 8px;margin:0 0 16px;user-select:text;-webkit-user-select:text}
+.card button{border-radius:999px;padding:9px 18px;border:0;font-size:14px;margin:0 4px}
+#copy{background:#1d3b34;color:#f3ecd8}
+#close{background:#d9d2bd;color:var(--paneltext)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.card{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>La clau amagada<small>Aparta els objectes fins trobar la clau</small></h1>
+  <button id="reset" type="button">Barreja de nou</button>
+</header>
+<div id="stage"></div>
+<div id="hint">Arrossega els objectes per apartar-los</div>
+
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <div class="card">
+    <h2 id="mt">Has trobat la clau!</h2>
+    <p>Aquest és el codi secret:</p>
+    <div class="code" id="codi">TCQ3MA</div>
+    <button id="copy" type="button">Copia el codi</button>
+    <button id="close" type="button">Tanca</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  var CODE="TCQ3MA";
+  var stage=document.getElementById("stage");
+  var modal=document.getElementById("modal");
+  var emojis=["📱","⌚","🔦","📎","✂️","🧭","🔍","📚","🧦","🎒","🪙","🧢","🕶️","🎧","📷","🍎","🪥","🧲","🔋","💡","🧸","🎲","🪁","🥄","🧴","📌","🔨","🪛","🧩","🍪","🎸","🔔","☂️","🧤","🥾","📻","🧃","🪀","🎨","🍋","🕯️","🧱","🪴"];
+  var z=10;
+
+  function rnd(a,b){return a+Math.random()*(b-a)}
+
+  function makeObj(content,x,y,size,isTag){
+    var el=document.createElement("div");
+    el.className="obj";
+    el.style.left=x+"px";el.style.top=y+"px";
+    el.style.setProperty("--r",rnd(-60,60)+"deg");
+    el.style.zIndex=z++;
+    if(isTag){el.innerHTML='<div class="tag">TRACKABLE<span>Mou-me i registra’m</span></div>'}
+    else{el.textContent=content;el.style.fontSize=size+"px"}
+    el.setAttribute("role","img");
+    el.setAttribute("aria-label",isTag?"Xapa rastrejable":"Objecte");
+    attachDrag(el);
+    stage.appendChild(el);
+  }
+
+  function attachDrag(el){
+    var sx,sy,ox,oy;
+    el.addEventListener("pointerdown",function(e){
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      sx=e.clientX;sy=e.clientY;
+      ox=parseFloat(el.style.left);oy=parseFloat(el.style.top);
+      el.style.zIndex=z++;
+      el.classList.add("drag");
+    });
+    el.addEventListener("pointermove",function(e){
+      if(!el.classList.contains("drag"))return;
+      el.style.left=(ox+e.clientX-sx)+"px";
+      el.style.top=(oy+e.clientY-sy)+"px";
+    });
+    function end(){el.classList.remove("drag")}
+    el.addEventListener("pointerup",end);
+    el.addEventListener("pointercancel",end);
+  }
+
+  function build(){
+    stage.innerHTML="";z=10;
+    var W=window.innerWidth,H=window.innerHeight;
+    var kx=W*rnd(.3,.7),ky=H*rnd(.45,.7);
+    var key=document.createElement("button");
+    key.className="key";key.type="button";key.setAttribute("aria-label","Clau");
+    key.style.left=kx+"px";key.style.top=ky+"px";
+    key.innerHTML='<svg viewBox="0 0 120 50" xmlns="http://www.w3.org/2000/svg"><circle cx="22" cy="25" r="18" fill="#e0b64a" stroke="#8a6a1c" stroke-width="3"/><circle cx="22" cy="25" r="7" fill="#12251f"/><rect x="38" y="21" width="76" height="9" rx="3" fill="#e0b64a" stroke="#8a6a1c" stroke-width="3"/><rect x="92" y="30" width="8" height="12" fill="#e0b64a" stroke="#8a6a1c" stroke-width="3"/><rect x="106" y="30" width="8" height="9" fill="#e0b64a" stroke="#8a6a1c" stroke-width="3"/></svg>';
+    key.addEventListener("click",function(){modal.classList.add("open");document.getElementById("close").focus()});
+    stage.appendChild(key);
+
+    var i,list=emojis.slice().sort(function(){return Math.random()-.5});
+    var scale=Math.min(1,Math.max(.7,W/900));
+    // capa densa sobre la clau
+    for(i=0;i<16;i++){
+      var a=Math.random()*Math.PI*2,r=Math.random()*70*scale;
+      makeObj(list[i%list.length],kx+Math.cos(a)*r,ky+Math.sin(a)*r,rnd(56,92)*scale);
+    }
+    makeObj("",kx+rnd(-30,30),ky+rnd(-20,20),0,true);
+    // resta de la pantalla
+    var n=Math.round(W*H/9000);
+    for(i=0;i<n;i++){
+      if(i===5){makeObj("",rnd(.1,.9)*W,rnd(.2,.9)*H,0,true)}
+      makeObj(list[(i+16)%list.length],rnd(0,1)*W,rnd(.08,1)*H,rnd(52,96)*scale);
+    }
+    // darrera capa addicional per tapar bé la clau
+    for(i=0;i<8;i++){
+      var b=Math.random()*Math.PI*2,rr=Math.random()*55*scale;
+      makeObj(list[(i+3)%list.length],kx+Math.cos(b)*rr,ky+Math.sin(b)*rr,rnd(60,90)*scale);
+    }
+  }
+
+  document.getElementById("reset").addEventListener("click",build);
+  document.getElementById("close").addEventListener("click",function(){modal.classList.remove("open")});
+  modal.addEventListener("click",function(e){if(e.target===modal)modal.classList.remove("open")});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape")modal.classList.remove("open")});
+  document.getElementById("copy").addEventListener("click",function(){
+    var b=this;
+    function ok(){b.textContent="Copiat!";setTimeout(function(){b.textContent="Copia el codi"},1500)}
+    try{navigator.clipboard.writeText(CODE).then(ok,function(){})}catch(err){}
+  });
+  build();
+})();
+</script>
+</body>
+</html>
